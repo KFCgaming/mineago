@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MINEAGO</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #17263a; color: #fff;
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+  canvas { display: block; }
+  [hidden] { display: none !important; }
+
+  #menu { position: fixed; inset: 0; display: flex; align-items: center; padding: 5vw; overflow: auto;
+    background: linear-gradient(90deg, rgba(14,24,40,.94) 0%, rgba(14,24,40,.7) 42%, rgba(14,24,40,0) 75%); }
+  .panel { width: min(400px, 100%); margin: auto 0; }
+  h1 { margin: 0; font-size: clamp(46px, 8vw, 78px); line-height: .95; font-weight: 900; color: #ffc94a;
+    text-shadow: 0 5px 0 #94521c; }
+  .sub { margin: 14px 0 24px; color: #c9d8ea; line-height: 1.5; }
+  button { display: block; width: 100%; margin-bottom: 10px; padding: 15px 18px; border: 0; border-radius: 10px;
+    font: inherit; font-size: 17px; font-weight: 700; text-align: left; cursor: pointer;
+    background: #ffc94a; color: #2b1a08; transition: transform .12s, background .12s; }
+  button:hover:not(:disabled) { transform: translateX(5px); background: #ffd873; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  button.alt { background: #34506f; color: #fff; }
+  button.alt:hover:not(:disabled) { background: #426489; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  #status { min-height: 20px; margin: 4px 0 14px; font-size: 14px; color: #ffd9a0; line-height: 1.4; }
+  details { border-top: 1px solid #3d5470; padding: 12px 0; }
+  summary { cursor: pointer; font-weight: 700; }
+  details label { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 12px; font-size: 14px; }
+  details input { width: 170px; accent-color: #ffc94a; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 12px 0 0; font-size: 14px; }
+  dt { color: #ffc94a; font-weight: 700; } dd { margin: 0; color: #d7e2ef; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.45); }
+  #cross.on { background: #ffc94a; transform: scale(1.7); }
+  #prompt { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); padding: 7px 13px;
+    border-radius: 8px; background: rgba(14,24,40,.85); font-size: 15px; white-space: nowrap; }
+  #goals { position: absolute; left: 18px; top: 18px; margin: 0; padding: 13px 16px; list-style: none;
+    border-radius: 10px; background: rgba(14,24,40,.78); font-size: 14px; line-height: 1.75; }
+  #goals li::before { content: "○ "; color: #ffc94a; }
+  #goals li.done { color: #90e0a5; } #goals li.done::before { content: "● "; color: #90e0a5; }
+  #info { position: absolute; right: 18px; top: 18px; padding: 8px 12px; border-radius: 8px;
+    background: rgba(14,24,40,.78); font-size: 13px; }
+  @media (max-width: 600px) { #goals { font-size: 12px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<div id="hud" hidden>
+  <div id="cross"></div>
+  <div id="prompt" hidden></div>
+  <ul id="goals">
+    <li data-goal="move">Se déplacer</li>
+    <li data-goal="jump">Sauter</li>
+    <li data-goal="grab">Attraper un objet</li>
+    <li data-goal="throw">Lancer un objet</li>
+    <li data-goal="door">Ouvrir la porte de la mine</li>
+    <li data-goal="lamp">Allumer la lampe dans la mine</li>
+  </ul>
+  <div id="info"></div>
+</div>
+
+<div id="menu">
+  <div class="panel">
+    <h1>MINEAGO</h1>
+    <p class="sub">Terrain d'entraînement. Apprends à te déplacer avec tes bras, puis entre dans la mine.</p>
+    <button id="playPC" disabled>Jouer sur PC</button>
+    <button id="playVR" class="alt" disabled>Entrer en VR</button>
+    <div id="status" role="status">Chargement du jeu…</div>
+    <details>
+      <summary>Commandes</summary>
+      <dl>
+        <dt>ZQSD / WASD</dt><dd>Se déplacer (Maj pour courir)</dd>
+        <dt>Espace</dt><dd>Sauter, ou rebondir contre un mur</dd>
+        <dt>Clic gauche</dt><dd>Prendre ou poser</dd>
+        <dt>Clic droit</dt><dd>Lancer l'objet tenu</dd>
+        <dt>E</dt><dd>Interagir</dd>
+        <dt>B</dt><dd>Lampe torche (PC et VR)</dd>
+        <dt>V</dt><dd>Voir son personnage</dd>
+        <dt>R</dt><dd>Revenir au départ</dd>
+        <dt>VR : bras</dt><dd>Pousser le sol et les murs pour avancer et grimper</dd>
+        <dt>VR : Grip</dt><dd>Saisir et lancer</dd>
+        <dt>VR : stick droit</dt><dd>Pivoter</dd>
+      </dl>
+    </details>
+    <details>
+      <summary>Paramètres</summary>
+      <label>Sensibilité souris <input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+      <label>Angle de rotation VR <input id="snap" type="range" min="15" max="90" step="15"></label>
+    </details>
+  </div>
+</div>
+
+<script>
+  // Message clair si Three.js ne peut pas être chargé.
+  setTimeout(function () {
+    if (!window.MINEAGO_READY) document.getElementById('status').textContent =
+      "Le jeu n'a pas pu démarrer. Vérifie ta connexion Internet, puis recharge la page.";
+  }, 12000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* =====================================================================
+   1. CONFIGURATION : tous les réglages du gameplay sont ici
+   ===================================================================== */
+const CONFIG = {
+  gravity: 9.8,
+  spawn: [0, 1.2, 14],
+  body: { headRadius: 0.2, radius: 0.28, drop: 0.45 },
+  pc: { speed: 5, sprint: 7.5, jump: 5.3, accelGround: 12, accelAir: 3, reach: 3, throwSpeed: 9 },
+  vr: {
+    handRadius: 0.06,     // taille de contact de la main
+    maxArm: 1.4,          // longueur maximale du bras
+    unstick: 1.0,         // distance à laquelle une main bloquée se libère
+    jumpMultiplier: 1.15, // puissance des poussées
+    maxSpeed: 7,
+    minPush: 0.4,         // vitesse minimale pour déclencher un élan
+    history: 8,           // nombre d'images utilisées pour lisser l'élan
+    grabRadius: 0.17
+  },
+  lamp: { intensity: 75, distance: 28, angle: 0.55 },
+  playerColor: 0x37b6c9
+};
+
+const settings = { sens: 1, vol: 0.6, snap: 45 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('mineago.settings') || '{}')); } catch (e) {}
+const $ = id => document.getElementById(id);
+for (const k of ['sens', 'vol', 'snap']) {
+  $(k).value = settings[k];
+  $(k).addEventListener('input', () => {
+    settings[k] = +$(k).value;
+    try { localStorage.setItem('mineago.settings', JSON.stringify(settings)); } catch (e) {}
+  });
+}
+
+/* =====================================================================
+   2. MOTEUR DE RENDU
+   ===================================================================== */
+const V3 = THREE.Vector3;
+const UP = new V3(0, 1, 0);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(1);
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const skyOut = new THREE.Color(0x9fc9e6), skyMine = new THREE.Color(0x0b0912);
+scene.background = skyOut.clone();
+scene.fog = new THREE.Fog(skyOut.clone(), 22, 75);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 120);
+const rig = new THREE.Group();
+rig.add(camera);
+scene.add(rig);
+
+const hemi = new THREE.HemisphereLight(0xe6f3ff, 0x8796b0, 2.1);
+const sun = new THREE.DirectionalLight(0xffe2b5, 2);
+sun.position.set(14, 20, 12);
+const lamp = new THREE.SpotLight(0xffedc4, 0, CONFIG.lamp.distance, CONFIG.lamp.angle, 0.5, 2);
+scene.add(hemi, sun, lamp, lamp.target);
+
+addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* =====================================================================
+   3. SONS (générés, aucun fichier à télécharger)
+   ===================================================================== */
+let audio = null;
+function unlockAudio() {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch (e) {}
+}
+function tone(from, to, duration, volume = 0.3, type = 'sine') {
+  if (!audio || settings.vol <= 0) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + duration);
+  g.gain.setValueAtTime(volume * settings.vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + duration);
+}
+
+/* =====================================================================
+   4. COLLISIONS : sphères contre boîtes orientées et sphères
+   ===================================================================== */
+const colliders = [];
+function addBoxCollider(x, y, z, hx, hy, hz, quaternion = null) {
+  const c = { center: new V3(x, y, z), half: new V3(hx, hy, hz), bound: Math.hypot(hx, hy, hz),
+    q: quaternion ? quaternion.clone() : null, iq: quaternion ? quaternion.clone().invert() : null };
+  colliders.push(c);
+  return c;
+}
+function addSphereCollider(x, y, z, r) {
+  colliders.push({ center: new V3(x, y, z), sphere: r, bound: r });
+}
+
+const contacts = Array.from({ length: 24 }, () => new V3());
+let contactCount = 0;
+const cA = new V3(), cB = new V3(), cN = new V3();
+
+// Sort une sphère des obstacles. Remplit "contacts" avec les normales touchées.
+function resolveSphere(p, r) {
+  contactCount = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    let any = false;
+    for (const c of colliders) {
+      cA.subVectors(p, c.center);
+      const reach = c.bound + r, d2 = cA.lengthSq();
+      if (d2 >= reach * reach) continue;
+      let push;
+      if (c.sphere) {
+        const d = Math.sqrt(d2);
+        if (d > 1e-5) cN.copy(cA).divideScalar(d); else cN.copy(UP);
+        push = reach - d;
+      } else {
+        if (c.iq) cA.applyQuaternion(c.iq);
+        const h = c.half;
+        cB.set(THREE.MathUtils.clamp(cA.x, -h.x, h.x), THREE.MathUtils.clamp(cA.y, -h.y, h.y), THREE.MathUtils.clamp(cA.z, -h.z, h.z));
+        cN.subVectors(cA, cB);
+        const l2 = cN.lengthSq();
+        if (l2 >= r * r) continue;
+        if (l2 > 1e-10) {
+          const l = Math.sqrt(l2);
+          cN.divideScalar(l);
+          push = r - l;
+        } else {
+          const dx = h.x - Math.abs(cA.x), dy = h.y - Math.abs(cA.y), dz = h.z - Math.abs(cA.z);
+          if (dx <= dy && dx <= dz) { cN.set(Math.sign(cA.x) || 1, 0, 0); push = dx + r; }
+          else if (dy <= dz) { cN.set(0, Math.sign(cA.y) || 1, 0); push = dy + r; }
+          else { cN.set(0, 0, Math.sign(cA.z) || 1); push = dz + r; }
+        }
+        if (c.q) cN.applyQuaternion(c.q);
+      }
+      p.addScaledVector(cN, push);
+      if (contactCount < contacts.length) contacts[contactCount++].copy(cN);
+      any = true;
+    }
+    if (!any) break;
+  }
+  return contactCount > 0;
+}
+
+// Déplace une sphère par petits pas et s'arrête au premier obstacle.
+const sStep = new V3();
+function sweep(start, delta, r, out) {
+  const n = Math.max(1, Math.ceil(delta.length() / (r * 0.6)));
+  sStep.copy(delta).divideScalar(n);
+  out.copy(start);
+  for (let i = 0; i < n; i++) {
+    out.add(sStep);
+    if (resolveSphere(out, r)) return true;
+  }
+  return false;
+}
+
+/* =====================================================================
+   5. CONSTRUCTION DU MONDE (décor fusionné = très peu d'appels de rendu)
+   ===================================================================== */
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const solidParts = [], glowParts = [];
+const mM = new THREE.Matrix4(), mS = new V3(1, 1, 1);
+
+function bake(list, geometry, color, x, y, z, q = new THREE.Quaternion(), jitter = 0.07) {
+  let g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  g.deleteAttribute('uv');
+  g.applyMatrix4(mM.compose(new V3(x, y, z), q, mS));
+  g.computeVertexNormals();
+  const count = g.attributes.position.count, colors = new Float32Array(count * 3), base = new THREE.Color(color);
+  for (let i = 0; i < count; i += 3) {
+    const k = 1 + (rand() - 0.5) * 2 * jitter;
+    for (let j = 0; j < 3; j++) {
+      const o = (i + j) * 3;
+      colors[o] = base.r * k; colors[o + 1] = base.g * k; colors[o + 2] = base.b * k;
+    }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  list.push(g);
+}
+function box(x, y, z, hx, hy, hz, color, { q = null, solid = true, seg = 1 } = {}) {
+  bake(solidParts, new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2, seg, seg, seg), color, x, y, z, q || undefined);
+  if (solid) addBoxCollider(x, y, z, hx, hy, hz, q);
+}
+function rock(x, y, z, r, color) {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, 0));
+  bake(solidParts, new THREE.IcosahedronGeometry(r * 1.05, 1), color, x, y, z, q, 0.1);
+  addSphereCollider(x, y, z, r);
+}
+function pine(x, z, h = 6, platform = false) {
+  bake(solidParts, new THREE.CylinderGeometry(0.25, 0.34, h, 8), 0x7a4e2f, x, h / 2, z);
+  addBoxCollider(x, h / 2, z, 0.25, h / 2, 0.25);
+  for (let i = 0; i < 3; i++) {
+    const y = h * 0.62 + i * 1.15, r = 1.9 - i * 0.5;
+    bake(solidParts, new THREE.ConeGeometry(r, 1.7, 8), 0x2f7d64, x, y, z);
+    bake(solidParts, new THREE.ConeGeometry(r * 0.62, 1.06, 8), 0xf4faff, x, y + 0.36, z);
+  }
+  if (platform) box(x, 2.3, z, 1.3, 0.12, 1.3, 0xa66e3e);
+}
+function crystal(x, y, z, size, color, tilt = 0.35) {
+  const g = new THREE.OctahedronGeometry(size, 0);
+  g.scale(0.5, 1.5, 0.5);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - .5) * 2 * tilt, rand() * 6, (rand() - .5) * 2 * tilt));
+  bake(glowParts, g, color, x, y, z, q, 0.35);
+}
+function sign(text, x, y, z, w, h, { ry = 0, bg = '#26384f', fg = '#ffc94a', size = 100, lines = null } = {}) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = Math.round(1024 * h / w);
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = fg; g.lineWidth = 14; g.strokeRect(16, 16, c.width - 32, c.height - 32);
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `900 ${size}px "Trebuchet MS", sans-serif`;
+  g.fillText(text, c.width / 2, lines ? size * 1.1 : c.height / 2);
+  if (lines) {
+    g.fillStyle = '#ffffff'; g.font = '700 42px "Trebuchet MS", sans-serif';
+    lines.forEach((l, i) => g.fillText(l, c.width / 2, size * 2.1 + i * 64));
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(x, y, z);
+  m.rotation.y = ry;
+  scene.add(m);
+}
+
+const SNOW = 0xeaf4fc, STONE = 0x6b7890, ROCK = 0x5b4a63, WOOD = 0x9a6438, DARKWOOD = 0x6f4528;
+
+// Sol et falaises
+const ground = new THREE.PlaneGeometry(60, 78, 24, 30);
+ground.rotateX(-Math.PI / 2);
+bake(solidParts, ground, SNOW, 0, 0, -10, undefined, 0.035);
+addBoxCollider(0, -2, -10, 32, 2, 41);
+for (let i = 0; i < 8; i++) {
+  const z = 24 - i * 9.6;
+  for (const s of [-1, 1]) {
+    const h = 3.5 + rand() * 1.6;
+    box(s * 30, h, z, 2, h, 4.9, STONE);
+    box(s * 30, h * 2 + 0.15, z, 2.1, 0.15, 5, SNOW, { solid: false });
+  }
+}
+for (let i = 0; i < 7; i++) {
+  const h = 3.5 + rand() * 1.6;
+  for (const z of [28.5, -48.5]) {
+    box(-27 + i * 9, h, z, 4.6, h, 2, STONE);
+    box(-27 + i * 9, h * 2 + 0.15, z, 4.7, 0.15, 2.1, SNOW, { solid: false });
+  }
+}
+// Murs invisibles : personne ne peut sortir de la zone
+for (const s of [-1, 1]) addBoxCollider(s * 31, 20, -10, 2, 20, 42);
+addBoxCollider(0, 20, 29.5, 32, 20, 2);
+addBoxCollider(0, 20, -49.5, 32, 20, 2);
+
+// Arbres et rochers
+pine(-6, 6, 6.5, true); pine(-10, 11, 6); pine(7, 9, 6.5, true); pine(12, 14, 6);
+pine(-18, 2, 7); pine(20, 3, 7); pine(-21, 17, 6); pine(18, 20, 6); pine(-15, -9, 7); pine(17, -9, 7);
+rock(-3, 0.1, 9, 0.7, STONE); rock(3.6, 0.2, 5, 0.9, STONE); rock(-8, 0.3, 1, 1.2, STONE); rock(23, 0.6, 12, 1.8, STONE);
+
+// Parcours : couloir d'escalade
+box(-13, 2.5, -2, 0.3, 2.5, 3.5, STONE); box(-11, 2.5, -2, 0.3, 2.5, 3.5, STONE);
+box(-12, 5.1, -4, 1.4, 0.12, 1.5, WOOD);
+sign('ESCALADE', -10.68, 2.2, -2, 2.6, 0.7, { ry: Math.PI / 2, size: 130 });
+// Parcours : blocs et rampe
+for (let i = 0; i < 4; i++) box(11, 0.35 * (i + 1), 3 - i * 2, 1, 0.35 * (i + 1), 1, i % 2 ? 0x5e8fb5 : 0x4c7ba3);
+box(11, 2.7, -5.4, 1.6, 0.1, 1.4, WOOD);
+const rampQ = new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), -0.42);
+box(15.3, 1.42, -5.4, 3.05, 0.1, 1.2, WOOD, { q: rampQ });
+// Panneau d'accueil
+box(-4.4, 1, 9.95, 0.08, 1, 0.08, DARKWOOD); box(-1.6, 1, 9.95, 0.08, 1, 0.08, DARKWOOD);
+box(-3, 1.75, 9.95, 1.7, 0.98, 0.05, DARKWOOD);
+sign('MINEAGO', -3, 1.75, 10.02, 3.2, 1.8, { size: 120, lines: [
+  'Pousse le sol avec tes mains pour avancer', 'Pousse les murs pour grimper',
+  'Grip : saisir     B : lampe torche', 'Touche le bouton rouge pour ouvrir la mine'] });
+
+// Montagne et mine
+box(-6, 3, -20, 3.5, 3, 6, ROCK, { seg: 3 }); box(6, 3, -20, 3.5, 3, 6, ROCK, { seg: 3 });
+box(0, 4.75, -20, 2.5, 1.25, 6, ROCK, { seg: 2 });
+box(-9.5, 3.5, -34, 1.5, 3.5, 8, ROCK, { seg: 3 }); box(9.5, 3.5, -34, 1.5, 3.5, 8, ROCK, { seg: 3 });
+box(0, 3.5, -43, 11, 3.5, 1, ROCK, { seg: 3 }); box(0, 7, -34, 11, 1, 8, ROCK, { seg: 3 });
+box(0, -0.03, -20.2, 2.5, 0.05, 6, 0x4a3b48, { solid: false, seg: 4 });
+box(0, -0.03, -34, 8, 0.05, 8, 0x4a3b48, { solid: false, seg: 6 });
+for (const [x, y, z, r, h] of [[-5, 9, -21, 5.5, 6], [5, 8.5, -20, 5, 5], [0, 13, -34, 11, 10], [-8, 11, -38, 6, 6], [8, 11, -37, 6, 6]]) {
+  bake(solidParts, new THREE.ConeGeometry(r, h, 7), STONE, x, y, z);
+  bake(solidParts, new THREE.ConeGeometry(r * 0.56, h * 0.56, 7), SNOW, x, y + h * 0.235, z);
+}
+for (let i = 0; i < 3; i++) {
+  const z = -17 - i * 3.6;
+  box(-2.3, 1.7, z, 0.15, 1.7, 0.15, WOOD); box(2.3, 1.7, z, 0.15, 1.7, 0.15, WOOD);
+  box(0, 3.25, z, 2.5, 0.16, 0.18, WOOD);
+}
+for (let i = 0; i < 24; i++) box(0, 0.03, -15 - i, 0.75, 0.025, 0.12, DARKWOOD, { solid: false });
+for (const x of [-0.5, 0.5]) box(x, 0.08, -26.5, 0.035, 0.035, 12, 0x8f98a8, { solid: false });
+box(0, 0.65, -37, 0.65, 0.4, 0.95, 0x8a4a35);
+box(-5.8, 1.1, -39, 2.2, 1.1, 3, 0x6a5672); box(-6.7, 2.2, -40.5, 1.3, 2.2, 1.5, 0x75607e);
+box(5.6, 0.8, -31, 1.4, 0.8, 1.4, 0x6a5672); box(5, 1.5, -39, 0.8, 3, 0.8, 0x75607e);
+box(5.6, 3, -36, 2.4, 0.15, 1, WOOD);
+rock(-6.6, 0.4, -29, 1.1, 0x6a5672); rock(6.8, 0.4, -34, 1, 0x6a5672); rock(-3.4, 0.2, -41, 0.9, 0x6a5672);
+const PURPLE = 0xb45cff, GOLD = 0xffc53d;
+for (const [x, y, z] of [[-7.6, 1, -31], [7.6, 1.2, -29], [-7.5, 2.9, -35], [7.6, 4, -40], [-2, .4, -41.7],
+  [2.5, 1.3, -41.8], [-4.6, 2.5, -39], [5.6, 1.9, -31], [-2.4, 1.1, -19], [2.4, 1.7, -22.5], [0, 5.7, -34], [-5, 5.7, -30]]) {
+  const color = rand() > 0.45 ? PURPLE : GOLD;
+  for (let i = 0; i < 4; i++) crystal(x + (rand() - .5) * .5, y + (rand() - .5) * .3, z + (rand() - .5) * .5, 0.14 + rand() * 0.24, color, 0.7);
+}
+
+scene.add(new THREE.Mesh(mergeGeometries(solidParts), new THREE.MeshLambertMaterial({ vertexColors: true })));
+scene.add(new THREE.Mesh(mergeGeometries(glowParts), new THREE.MeshBasicMaterial({ vertexColors: true })));
+[...solidParts, ...glowParts].forEach(g => g.dispose());
+
+/* ---------- Porte interactive ---------- */
+const door = { open: false, y: 1.75, cooldown: 0,
+  mesh: new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 0.3), new THREE.MeshLambertMaterial({ color: 0x8a5a34 })),
+  collider: addBoxCollider(0, 1.75, -13.82, 2.5, 1.75, 0.15) };
+door.mesh.position.set(0, 1.75, -13.82);
+for (const y of [-1.1, 0, 1.1]) {
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(5.04, 0.24, 0.38), new THREE.MeshLambertMaterial({ color: 0x4b5566 }));
+  bar.position.y = y;
+  door.mesh.add(bar);
+}
+scene.add(door.mesh);
+sign('MINE', 0, 5.55, -13.62, 2.8, 0.85, { size: 220 });
+sign('SORTIE', 0, 2.95, -15.2, 2, 0.6, { ry: Math.PI, size: 200, fg: '#90e0a5' });
+
+const buttons = [];
+function doorButton(x, z) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.8, 0.34), new THREE.MeshLambertMaterial({ color: 0x4b5566 }));
+  post.position.set(x, 0.4, z);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.12, 12), new THREE.MeshLambertMaterial({ color: 0xff4f42, emissive: 0x7a160f }));
+  cap.position.set(x, 0.86, z);
+  addBoxCollider(x, 0.4, z, 0.17, 0.4, 0.17);
+  scene.add(post, cap);
+  buttons.push({ cap, pos: new V3(x, 0.86, z), press: 0 });
+}
+doorButton(3.3, -12.6);
+doorButton(2, -15.2);
+
+function pressDoor(button) {
+  if (door.cooldown > 0) return;
+  door.cooldown = 0.8;
+  door.open = !door.open;
+  button.press = 1;
+  tone(520, 260, 0.12, 0.35, 'square');
+  tone(75, 48, 0.9, 0.35, 'sawtooth');
+  if (door.open) goal('door');
+}
+function updateDoor(dt) {
+  door.cooldown -= dt;
+  // La porte se rouvre si le joueur se trouve dessous
+  if (!door.open && Math.abs(player.head.z + 13.82) < 0.6 && Math.abs(player.head.x) < 2.6 && player.head.y < 3.6 && door.y > 1.8) door.open = true;
+  const target = door.open ? 5.1 : 1.75;
+  door.y += THREE.MathUtils.clamp(target - door.y, -2.6 * dt, 2.6 * dt);
+  door.mesh.position.y = door.collider.center.y = door.y;
+  for (const b of buttons) {
+    b.press = Math.max(0, b.press - dt * 3);
+    b.cap.position.y = b.pos.y - b.press * 0.07;
+  }
+}
+
+/* ---------- Neige ---------- */
+const FLAKES = 450, flakePos = new Float32Array(FLAKES * 3);
+for (let i = 0; i < FLAKES; i++) {
+  flakePos[i * 3] = (rand() - .5) * 30; flakePos[i * 3 + 1] = rand() * 12; flakePos[i * 3 + 2] = (rand() - .5) * 30;
+}
+const flakeGeo = new THREE.BufferGeometry();
+flakeGeo.setAttribute('position', new THREE.BufferAttribute(flakePos, 3));
+const snow = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07 }));
+snow.frustumCulled = false;
+scene.add(snow);
+function updateSnow(dt) {
+  snow.visible = mineBlend < 0.4;
+  if (!snow.visible) return;
+  for (let i = 0; i < FLAKES; i++) {
+    const o = i * 3;
+    flakePos[o] += Math.sin(i + flakePos[o + 1]) * 0.25 * dt;
+    flakePos[o + 1] -= (0.8 + (i % 5) * 0.16) * dt;
+    if (flakePos[o + 1] < 0) flakePos[o + 1] += 12;
+  }
+  flakeGeo.attributes.position.needsUpdate = true;
+  snow.position.set(player.head.x, 0, Math.max(player.head.z, 2));
+}
+
+/* =====================================================================
+   6. PERSONNAGE (réutilisable plus tard pour les autres joueurs)
+   ===================================================================== */
+function createAvatar(color) {
+  const root = new THREE.Group(), head = new THREE.Group(), torso = new THREE.Group();
+  const main = new THREE.MeshLambertMaterial({ color });
+  const dark = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(0.55) });
+  const cream = new THREE.MeshLambertMaterial({ color: 0xffe6c4 });
+  const yellow = new THREE.MeshLambertMaterial({ color: 0xffb92e });
+  const black = new THREE.MeshBasicMaterial({ color: 0x18202c });
+  const add = (parent, geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  };
+  const ball = new THREE.SphereGeometry(1, 14, 10);
+  add(head, ball, main, 0, 0, 0, 0.19, 0.18, 0.18);
+  add(head, ball, cream, 0, -0.03, -0.085, 0.14, 0.115, 0.115);
+  add(head, ball, black, -0.055, 0.005, -0.19, 0.022, 0.032, 0.016);
+  add(head, ball, black, 0.055, 0.005, -0.19, 0.022, 0.032, 0.016);
+  add(head, ball, dark, 0, -0.045, -0.205, 0.032, 0.022, 0.02);
+  add(head, new THREE.SphereGeometry(0.205, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), yellow, 0, 0.055, 0);
+  add(head, new THREE.CylinderGeometry(0.235, 0.235, 0.022, 16), yellow, 0, 0.06, -0.02);
+  const bulb = add(head, new THREE.CylinderGeometry(0.045, 0.05, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0x777777 }), 0, 0.13, -0.19);
+  bulb.rotation.x = Math.PI / 2;
+  add(torso, new THREE.CylinderGeometry(0.22, 0.14, 0.42, 10), main, 0, -0.38, 0.03);
+  add(torso, ball, cream, 0, -0.36, -0.08, 0.13, 0.16, 0.1);
+  add(torso, ball, dark, 0, -0.59, 0.03, 0.14, 0.08, 0.14);
+  root.add(head, torso);
+
+  const limb = new THREE.CylinderGeometry(0.052, 0.045, 1, 8);
+  const arms = [-1, 1].map(side => {
+    const upper = new THREE.Mesh(limb, main), lower = new THREE.Mesh(limb, dark), hand = new THREE.Group();
+    add(hand, ball, cream, 0, 0, 0, 0.062, 0.042, 0.07);
+    for (let f = -1; f <= 1; f++) add(hand, ball, cream, f * 0.036, -0.004, -0.07, 0.018, 0.018, 0.042);
+    add(hand, ball, cream, -side * 0.06, 0, -0.02, 0.032, 0.018, 0.02);
+    root.add(upper, lower, hand);
+    return { side, upper, lower, hand };
+  });
+
+  const yq = new THREE.Quaternion(), e = new THREE.Euler(), sh = new V3(), el = new V3(), dir = new V3(), out = new V3();
+  const place = (mesh, a, b) => {
+    dir.subVectors(b, a);
+    const l = Math.max(0.001, dir.length());
+    mesh.position.addVectors(a, b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(UP, dir.divideScalar(l));
+    mesh.scale.set(1, l, 1);
+  };
+  return {
+    root, bulb,
+    firstPerson(on) { head.visible = torso.visible = !on; },
+    pose(headPos, headQ, hands) {
+      head.position.copy(headPos); head.quaternion.copy(headQ);
+      e.setFromQuaternion(headQ, 'YXZ');
+      yq.setFromAxisAngle(UP, e.y);
+      torso.position.copy(headPos); torso.quaternion.copy(yq);
+      arms.forEach((a, i) => {
+        sh.set(a.side * 0.21, -0.25, 0.03).applyQuaternion(yq).add(headPos);
+        const p = hands[i].pos, bend = Math.max(0.04, 0.3 - sh.distanceTo(p) * 0.26);
+        out.set(a.side * bend, -bend * 0.4, bend * 0.5).applyQuaternion(yq);
+        el.addVectors(sh, p).multiplyScalar(0.5).add(out);
+        place(a.upper, sh, el); place(a.lower, el, p);
+        a.hand.position.copy(p); a.hand.quaternion.copy(hands[i].quat);
+      });
+    }
+  };
+}
+const avatar = createAvatar(CONFIG.playerColor);
+scene.add(avatar.root);
+const blob = new THREE.Mesh(new THREE.CircleGeometry(0.3, 18), new THREE.MeshBasicMaterial({ color: 0x14233a, transparent: true, opacity: 0.28, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2;
+scene.add(blob);
+
+/* =====================================================================
+   7. ÉTAT DU JOUEUR ET PHYSIQUE DU CORPS
+   ===================================================================== */
+const makeHand = side => ({ side, pos: new V3(), quat: new THREE.Quaternion(), vel: new V3(), prev: new V3(),
+  offset: new V3(), local: new V3(), tracked: false, touching: false, hit: false, grip: false, held: null, pad: null });
+const player = {
+  head: new V3(...CONFIG.spawn), headQ: new THREE.Quaternion(), vel: new V3(), yaw: 0, pitch: 0,
+  grounded: false, coyote: 0, wall: new V3(), wallTime: 0, lamp: false, hands: [makeHand(-1), makeHand(1)]
+};
+const yawQ = new THREE.Quaternion(), pitchQ = new THREE.Quaternion(), RIGHT = new V3(1, 0, 0);
+let playing = false, inVR = false, vrReady = false, thirdPerson = false, mineBlend = 0;
+
+const bodyP = new V3(), mvStep = new V3();
+function applyContacts() {
+  for (let i = 0; i < contactCount; i++) {
+    const n = contacts[i], vn = player.vel.dot(n);
+    if (vn < 0) player.vel.addScaledVector(n, -vn);
+    if (n.y > 0.6) player.grounded = true;
+    else if (Math.abs(n.y) < 0.4) { player.wall.copy(n); player.wallTime = 0.18; }
+  }
+}
+function moveBody(delta) {
+  const B = CONFIG.body, n = Math.max(1, Math.ceil(delta.length() / 0.1));
+  mvStep.copy(delta).divideScalar(n);
+  player.grounded = false;
+  for (let i = 0; i < n; i++) {
+    player.head.add(mvStep);
+    if (resolveSphere(player.head, B.headRadius)) applyContacts();
+    bodyP.copy(player.head); bodyP.y -= B.drop;
+    if (resolveSphere(bodyP, B.radius)) applyContacts();
+    player.head.copy(bodyP); player.head.y += B.drop;
+  }
+}
+function respawn() {
+  player.head.set(...CONFIG.spawn);
+  player.vel.set(0, 0, 0);
+  player.yaw = 0; player.pitch = 0;
+  for (const h of player.hands) { h.touching = false; h.pos.copy(player.head); h.prev.copy(h.pos); }
+  vrReady = false;
+}
+
+/* =====================================================================
+   8. MODE PC
+   ===================================================================== */
+const keys = new Set();
+let walkPhase = 0, jumpBuffer = 0;
+const wish = new V3(), delta = new V3(), look = new V3(), handTarget = new V3();
+
+function updatePC(dt) {
+  const C = CONFIG.pc;
+  yawQ.setFromAxisAngle(UP, player.yaw);
+  player.headQ.copy(yawQ).multiply(pitchQ.setFromAxisAngle(RIGHT, player.pitch));
+  look.set(0, 0, -1).applyQuaternion(player.headQ);
+
+  // Les codes physiques couvrent ZQSD (AZERTY) et WASD (QWERTY)
+  const x = (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft'));
+  const z = (keys.has('KeyS') || keys.has('ArrowDown')) - (keys.has('KeyW') || keys.has('ArrowUp'));
+  wish.set(x, 0, z);
+  if (x || z) { wish.normalize().applyQuaternion(yawQ); goal('move'); }
+  wish.multiplyScalar(keys.has('ShiftLeft') || keys.has('ShiftRight') ? C.sprint : C.speed);
+  const k = 1 - Math.exp(-(player.grounded ? C.accelGround : C.accelAir) * dt);
+  player.vel.x += (wish.x - player.vel.x) * k;
+  player.vel.z += (wish.z - player.vel.z) * k;
+
+  player.coyote = player.grounded ? 0.12 : player.coyote - dt;
+  player.wallTime -= dt;
+  jumpBuffer -= dt;
+  if (jumpBuffer > 0) {
+    if (player.coyote > 0) { player.vel.y = C.jump; jumped(); }
+    else if (player.wallTime > 0) {
+      player.vel.addScaledVector(player.wall, 4.5);
+      player.vel.y = C.jump * 1.02;
+      player.wallTime = 0;
+      jumped();
+    }
+  }
+  player.vel.y -= CONFIG.gravity * dt;
+  moveBody(delta.copy(player.vel).multiplyScalar(dt));
+
+  // Les bras marchent : appui, retour, appui
+  const speed = Math.hypot(player.vel.x, player.vel.z), before = walkPhase;
+  if (player.grounded) walkPhase += speed * dt * 2.3;
+  if (player.grounded && Math.floor(before / Math.PI) !== Math.floor(walkPhase / Math.PI)) tone(150, 70, 0.07, 0.13, 'triangle');
+  const swing = Math.min(1, speed / 3);
+  for (const h of player.hands) {
+    const a = walkPhase + (h.side > 0 ? Math.PI : 0);
+    const baseY = thirdPerson ? -0.68 : -0.36, baseZ = thirdPerson ? -0.25 : -0.62;
+    handTarget.set(h.side * 0.33, baseY + Math.max(0, Math.sin(a)) * 0.17 * swing, baseZ + Math.cos(a) * 0.2 * swing);
+    if (!player.grounded) handTarget.y += 0.14;
+    if (h.held) handTarget.set(0.3, -0.25 + player.pitch * 0.45, -0.72);
+    handTarget.applyQuaternion(yawQ).add(player.head);
+    h.prev.copy(h.pos);
+    if (h.pos.distanceTo(handTarget) > 2) h.pos.copy(handTarget);
+    h.pos.lerp(handTarget, 1 - Math.exp(-24 * dt));
+    resolveSphere(h.pos, 0.05);
+    h.vel.subVectors(h.pos, h.prev).divideScalar(dt);
+    h.quat.copy(yawQ);
+  }
+}
+function jumped() {
+  jumpBuffer = 0; player.coyote = 0;
+  tone(190, 360, 0.13, 0.2, 'triangle');
+  goal('jump');
+}
+
+/* =====================================================================
+   9. MODE VR : locomotion physique avec les bras
+   ===================================================================== */
+const headLocal = new V3(), headLocalQ = new THREE.Quaternion(), rigPrev = new V3(), move = new V3(),
+  target = new V3(), hitPos = new V3(), tmp = new V3(), average = new V3();
+const history = Array.from({ length: CONFIG.vr.history }, () => new V3());
+let historyIndex = 0, snapReady = true, lampButton = false;
+
+function placeRig() { rig.position.copy(headLocal).applyQuaternion(yawQ).negate().add(player.head); }
+function pulse(h, strength, ms) {
+  try { h.pad?.hapticActuators?.[0]?.pulse?.(strength, ms); } catch (e) {}
+}
+
+function updateVR(dt, frame) {
+  const C = CONFIG.vr, ref = renderer.xr.getReferenceSpace(), session = renderer.xr.getSession();
+  const viewer = ref && frame.getViewerPose(ref);
+  if (!viewer) return;
+  headLocal.copy(viewer.transform.position);
+  headLocalQ.copy(viewer.transform.orientation);
+  yawQ.setFromAxisAngle(UP, player.yaw);
+
+  let resetHands = false;
+  if (!vrReady) {
+    placeRig();
+    player.vel.set(0, 0, 0);
+    history.forEach(v => v.set(0, 0, 0));
+    resetHands = vrReady = true;
+  }
+  player.head.copy(headLocal).applyQuaternion(yawQ).add(rig.position);
+
+  // Lecture des contrôleurs
+  for (const h of player.hands) h.tracked = false;
+  for (const src of session.inputSources) {
+    if (!src.gripSpace || (src.handedness !== 'left' && src.handedness !== 'right')) continue;
+    const pose = frame.getPose(src.gripSpace, ref);
+    if (!pose) continue;
+    const h = player.hands[src.handedness === 'left' ? 0 : 1];
+    h.tracked = true;
+    h.pad = src.gamepad;
+    h.local.copy(pose.transform.position);
+    h.quat.copy(pose.transform.orientation).premultiply(yawQ);
+    const b = src.gamepad?.buttons || [], grip = !!b[1]?.pressed;
+    if (grip && !h.grip) grabNear(h);
+    if (!grip && h.grip) release(h, 1.25);
+    h.grip = grip;
+    if (h.side > 0) {
+      const pressed = !!b[5]?.pressed;
+      if (pressed && !lampButton) toggleLamp();
+      lampButton = pressed;
+      const stick = src.gamepad?.axes?.[2] || 0;
+      if (Math.abs(stick) < 0.3) snapReady = true;
+      else if (snapReady && Math.abs(stick) > 0.7) {
+        snapReady = false;
+        player.yaw -= Math.sign(stick) * settings.snap * Math.PI / 180;
+        yawQ.setFromAxisAngle(UP, player.yaw);
+        placeRig();
+        resetHands = true;
+      }
+    }
+  }
+  player.headQ.copy(yawQ).multiply(headLocalQ);
+  rigPrev.copy(rig.position);
+
+  // Position voulue de chaque main par rapport à la tête
+  for (const h of player.hands) {
+    if (!h.tracked) { h.touching = h.hit = false; resetHand(h); continue; }
+    h.offset.subVectors(h.local, headLocal).applyQuaternion(yawQ).clampLength(0, C.maxArm);
+    if (resetHands) resetHand(h);
+    h.prev.copy(h.pos);
+  }
+
+  // Passe 1 : une main bloquée par le décor déplace le corps en sens inverse
+  move.set(0, 0, 0);
+  let anyHit = false, active = 0;
+  for (const h of player.hands) {
+    h.hit = false;
+    if (!h.tracked) continue;
+    target.addVectors(player.head, h.offset);
+    delta.subVectors(target, h.pos);
+    delta.y -= 2 * CONFIG.gravity * dt * dt;
+    if (sweep(h.pos, delta, C.handRadius, hitPos)) {
+      move.add(tmp.subVectors(h.touching ? h.pos : hitPos, target));
+      h.hit = anyHit = true;
+    }
+    if (h.hit || h.touching) active++;
+  }
+  if (active === 2) move.multiplyScalar(0.5);
+  if (anyHit) player.vel.set(0, 0, 0);
+  else {
+    player.vel.y -= CONFIG.gravity * dt;
+    move.addScaledVector(player.vel, dt);
+  }
+  moveBody(move);
+  if (player.grounded && !anyHit) {
+    const f = Math.exp(-5 * dt);
+    player.vel.x *= f; player.vel.z *= f;
+  }
+
+  // Passe 2 : position finale des mains, sans traverser les murs
+  let touching = false;
+  for (const h of player.hands) {
+    if (!h.tracked) continue;
+    target.addVectors(player.head, h.offset);
+    const blocked = sweep(h.pos, delta.subVectors(target, h.pos), C.handRadius, hitPos);
+    h.pos.copy(blocked ? hitPos : target);
+    let contact = h.hit || blocked;
+    if (contact && h.pos.distanceTo(target) > C.unstick) { resetHand(h); contact = false; }
+    if (contact && !h.touching) {
+      pulse(h, 0.35, 25);
+      tone(170, 75, 0.07, Math.min(0.3, 0.08 + h.vel.length() * 0.03), 'triangle');
+    }
+    h.touching = contact;
+    touching ||= contact;
+    tmp.subVectors(h.pos, h.prev).divideScalar(dt);
+    h.vel.lerp(tmp, 0.45);
+  }
+
+  // Élan : moyenne des derniers mouvements du corps
+  placeRig();
+  history[historyIndex++ % history.length].subVectors(rig.position, rigPrev).divideScalar(dt);
+  average.set(0, 0, 0);
+  for (const v of history) average.add(v);
+  average.divideScalar(history.length);
+  if (touching) {
+    if (average.length() > C.minPush) {
+      player.vel.copy(average).multiplyScalar(C.jumpMultiplier).clampLength(0, C.maxSpeed);
+      goal('move');
+      if (player.vel.y > 2) goal('jump');
+    } else player.vel.set(0, 0, 0);
+  }
+
+  for (const h of player.hands) if (h.tracked) for (const b of buttons) {
+    if (h.pos.distanceTo(b.pos) < 0.2 && door.cooldown <= 0) { pressDoor(b); pulse(h, 0.8, 60); }
+  }
+}
+// Replace la main en partant de la tête : elle ne peut jamais finir derrière un mur
+function resetHand(h) {
+  if (!h.tracked) h.offset.set(h.side * 0.3, -0.45, -0.15).applyQuaternion(yawQ);
+  sweep(player.head, h.offset, CONFIG.vr.handRadius, hitPos);
+  h.pos.copy(hitPos); h.prev.copy(hitPos);
+  h.vel.set(0, 0, 0);
+  h.touching = false;
+}
+
+/* =====================================================================
+   10. OBJETS PHYSIQUES : saisir, pousser, lancer
+   ===================================================================== */
+const items = [];
+function addItem(name, geometry, material, r, x, y, z, bounce) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  items.push({ name, mesh, r, bounce, pos: mesh.position, vel: new V3(), held: null, still: 0,
+    home: new V3(x, y, z), grabQ: new THREE.Quaternion() });
+}
+{
+  const lam = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  const snowball = new THREE.IcosahedronGeometry(0.15, 1), crate = new THREE.BoxGeometry(0.34, 0.34, 0.34), ball = new THREE.IcosahedronGeometry(0.24, 1);
+  const gem = new THREE.OctahedronGeometry(0.17, 0);
+  gem.scale(0.75, 1.15, 0.75);
+  const white = lam(0xffffff), wood = lam(0xc08447);
+  for (let i = 0; i < 6; i++) addItem('la boule de neige', snowball, white, 0.15, 2 + (i % 3) * 0.4, 0.4, 10 + Math.floor(i / 3) * 0.4, 0.25);
+  for (let i = 0; i < 4; i++) addItem('la caisse', crate, wood, 0.18, -1 + i * 0.6, 0.4, 4, 0.12);
+  addItem('le ballon', ball, lam(0xff6b57), 0.24, 0, 1, 7, 0.72);
+  addItem('le ballon', ball, lam(0x57c785), 0.24, 5, 1, 1, 0.72);
+  const purple = new THREE.MeshLambertMaterial({ color: PURPLE, emissive: 0x5c1d99, flatShading: true });
+  const gold = new THREE.MeshLambertMaterial({ color: GOLD, emissive: 0x8a5a08, flatShading: true });
+  for (let i = 0; i < 8; i++) addItem('le cristal', gem, i % 2 ? purple : gold, 0.15, -3.5 + i, 0.5, -29 - (i % 3) * 1.5, 0.3);
+}
+
+const invQ = new THREE.Quaternion(), rollAxis = new V3(), rollQ = new THREE.Quaternion(), diff = new V3();
+function grab(h, item) {
+  if (item.held) item.held.held = null;
+  item.held = h; h.held = item;
+  item.grabQ.copy(invQ.copy(h.quat).invert()).multiply(item.mesh.quaternion);
+  tone(320, 480, 0.08, 0.2);
+  goal('grab');
+}
+function grabNear(h) {
+  let best = null, bestD = CONFIG.vr.grabRadius;
+  for (const it of items) {
+    if (it.held) continue;
+    const d = it.pos.distanceTo(h.pos) - it.r;
+    if (d < bestD) { bestD = d; best = it; }
+  }
+  if (best) { grab(h, best); pulse(h, 0.5, 35); }
+}
+function release(h, boost = 1, velocity = null) {
+  const it = h.held;
+  if (!it) return;
+  // L'objet repart depuis la tête : impossible de le poser derrière un mur
+  if (sweep(player.head, diff.subVectors(it.pos, player.head), it.r, hitPos)) it.pos.copy(hitPos);
+  it.vel.copy(velocity || h.vel);
+  if (!velocity) it.vel.multiplyScalar(boost);
+  it.vel.clampLength(0, 14);
+  it.held = null; h.held = null; it.still = 0;
+  if (it.vel.length() > 3) { goal('throw'); tone(420, 160, 0.14, 0.18); }
+}
+function pushItem(it, from, radius, velocity) {
+  diff.subVectors(it.pos, from);
+  const d = diff.length(), m = it.r + radius;
+  if (d >= m || d < 1e-4) return;
+  diff.divideScalar(d);
+  it.pos.addScaledVector(diff, m - d);
+  const rel = velocity.dot(diff) - it.vel.dot(diff);
+  if (rel > 0) it.vel.addScaledVector(diff, Math.min(rel, 9));
+  it.still = 0;
+}
+function updateItems(dt) {
+  bodyP.copy(player.head); bodyP.y -= CONFIG.body.drop;
+  for (const it of items) {
+    if (it.held) {
+      const h = it.held;
+      it.pos.set(0, -0.02, -it.r - 0.05).applyQuaternion(h.quat).add(h.pos);
+      it.mesh.quaternion.copy(h.quat).multiply(it.grabQ);
+      continue;
+    }
+    for (const h of player.hands) if (!h.held) pushItem(it, h.pos, 0.06, h.vel);
+    pushItem(it, bodyP, CONFIG.body.radius, player.vel);
+    if (it.still > 0.6) continue;
+    it.vel.y -= CONFIG.gravity * dt;
+    const steps = Math.max(1, Math.ceil(it.vel.length() * dt / (it.r * 0.7)));
+    let floor = false;
+    for (let s = 0; s < steps; s++) {
+      it.pos.addScaledVector(it.vel, dt / steps);
+      if (!resolveSphere(it.pos, it.r)) continue;
+      for (let i = 0; i < contactCount; i++) {
+        const n = contacts[i], vn = it.vel.dot(n);
+        if (n.y > 0.6) floor = true;
+        if (vn < 0) {
+          it.vel.addScaledVector(n, -vn * (1 + (vn < -0.7 ? it.bounce : 0)));
+          if (vn < -2 && it.pos.distanceTo(player.head) < 14) tone(210, 90, 0.06, Math.min(0.2, -vn * 0.02), 'triangle');
+        }
+      }
+    }
+    if (floor) { const f = Math.exp(-1.8 * dt); it.vel.x *= f; it.vel.z *= f; }
+    const sp = Math.hypot(it.vel.x, it.vel.z);
+    if (sp > 0.05) {
+      rollAxis.set(it.vel.z, 0, -it.vel.x).divideScalar(sp);
+      it.mesh.quaternion.premultiply(rollQ.setFromAxisAngle(rollAxis, sp * dt / it.r));
+    }
+    it.still = floor && it.vel.length() < 0.25 ? it.still + dt : 0;
+    if (it.pos.y < -6) { it.pos.copy(it.home); it.vel.set(0, 0, 0); }
+  }
+  // Collisions entre objets
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    const a = items[i], b = items[j];
+    if (a.held || b.held || (a.still > 0.6 && b.still > 0.6)) continue;
+    diff.subVectors(b.pos, a.pos);
+    const d = diff.length(), m = a.r + b.r;
+    if (d >= m || d < 1e-4) continue;
+    diff.divideScalar(d);
+    a.pos.addScaledVector(diff, -(m - d) / 2); b.pos.addScaledVector(diff, (m - d) / 2);
+    const rel = a.vel.dot(diff) - b.vel.dot(diff);
+    if (rel > 0) {
+      a.vel.addScaledVector(diff, -rel * 0.6); b.vel.addScaledVector(diff, rel * 0.6);
+      if (rel > 0.3) a.still = b.still = 0;
+    }
+  }
+}
+
+/* =====================================================================
+   11. INTERACTIONS PC, LAMPE ET OBJECTIFS
+   ===================================================================== */
+let aimed = null, nearButton = null;
+function updateAim() {
+  aimed = nearButton = null;
+  const h = player.hands[1];
+  let best = 0.93;
+  for (const it of items) {
+    if (it.held) continue;
+    diff.subVectors(it.pos, player.head);
+    const d = diff.length();
+    if (d > CONFIG.pc.reach) continue;
+    const c = diff.dot(look) / d;
+    if (c > best) { best = c; aimed = it; }
+  }
+  for (const b of buttons) if (b.pos.distanceTo(player.head) < 2.2) nearButton = b;
+  const text = nearButton ? `E : ${door.open ? 'fermer' : 'ouvrir'} la porte`
+    : h.held ? 'Clic gauche : poser, clic droit : lancer'
+    : aimed ? `Clic gauche : prendre ${aimed.name}` : '';
+  if ($('prompt').textContent !== text) $('prompt').textContent = text;
+  $('prompt').hidden = !text;
+  $('cross').classList.toggle('on', !!(aimed || nearButton));
+}
+function primary() {
+  const h = player.hands[1];
+  if (h.held) release(h, 1, tmp.copy(player.vel).multiplyScalar(0.5));
+  else if (aimed) grab(h, aimed);
+}
+function throwHeld() {
+  const h = player.hands[1];
+  if (h.held) release(h, 1, tmp.copy(look).multiplyScalar(CONFIG.pc.throwSpeed).add(player.vel).add(UP));
+}
+function toggleLamp() {
+  player.lamp = !player.lamp;
+  avatar.bulb.material.color.set(player.lamp ? 0xfff2c0 : 0x777777);
+  tone(player.lamp ? 900 : 600, player.lamp ? 1200 : 400, 0.04, 0.15, 'square');
+}
+function goal(name) {
+  const li = document.querySelector(`[data-goal="${name}"]:not(.done)`);
+  if (!li) return;
+  li.classList.add('done');
+  setTimeout(() => tone(660, 990, 0.18, 0.2), 90);
+}
+
+/* =====================================================================
+   12. MENUS ET ENTRÉES
+   ===================================================================== */
+const canvas = renderer.domElement;
+let dragMode = false, everLocked = false;
+const locked = () => document.pointerLockElement === canvas;
+
+function showMenu(message = '') {
+  playing = false;
+  keys.clear();
+  $('menu').hidden = false; $('hud').hidden = true;
+  $('playPC').textContent = everLocked || dragMode ? 'Reprendre la partie' : 'Jouer sur PC';
+  $('status').textContent = message;
+}
+function startPC() {
+  playing = true;
+  $('menu').hidden = true; $('hud').hidden = false;
+  document.activeElement?.blur();
+}
+function lockFailed() {
+  if (locked() || dragMode || inVR) return;
+  if (everLocked) return showMenu('Attends une seconde, puis clique à nouveau sur Reprendre.');
+  // Certains aperçus intégrés interdisent la capture de la souris
+  dragMode = true;
+  startPC();
+}
+$('playPC').addEventListener('click', () => {
+  unlockAudio();
+  if (dragMode) return startPC();
+  try {
+    const p = canvas.requestPointerLock();
+    p?.catch?.(lockFailed);
+  } catch (e) { lockFailed(); }
+});
+document.addEventListener('pointerlockerror', lockFailed);
+document.addEventListener('pointerlockchange', () => {
+  if (locked()) { everLocked = true; startPC(); }
+  else if (!inVR) showMenu('Partie en pause.');
+});
+document.addEventListener('mousemove', e => {
+  if (!playing || inVR || !(locked() || (dragMode && e.buttons))) return;
+  player.yaw -= e.movementX * 0.0022 * settings.sens;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0022 * settings.sens, -1.5, 1.5);
+});
+canvas.addEventListener('mousedown', e => {
+  if (!playing || inVR) return;
+  if (e.button === 0) primary();
+  if (e.button === 2) throwHeld();
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (!playing || inVR) return;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (e.code === 'Space') jumpBuffer = 0.12;
+  if (e.code === 'KeyE') nearButton ? pressDoor(nearButton) : primary();
+  if (e.code === 'KeyB') toggleLamp();
+  if (e.code === 'KeyV') thirdPerson = !thirdPerson;
+  if (e.code === 'KeyR') respawn();
+  if (e.code === 'Escape' && dragMode) showMenu('Partie en pause.');
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+$('playVR').addEventListener('click', async () => {
+  unlockAudio();
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
+    release(player.hands[1], 0);
+    inVR = true; vrReady = false; playing = true;
+    $('menu').hidden = true; $('hud').hidden = true;
+    session.addEventListener('end', () => {
+      for (const h of player.hands) { release(h, 0); h.grip = h.touching = h.tracked = false; }
+      inVR = false;
+      player.vel.set(0, 0, 0);
+      showMenu('Session VR terminée.');
+      camera.aspect = innerWidth / innerHeight;
+      camera.fov = 75;
+      camera.updateProjectionMatrix();
+    });
+    await renderer.xr.setSession(session);
+  } catch (e) {
+    inVR = false;
+    showMenu('Impossible de démarrer la VR : ' + e.message);
+  }
+});
+
+/* =====================================================================
+   13. BOUCLE PRINCIPALE
+   ===================================================================== */
+let last = 0, fpsTime = 0, fpsFrames = 0;
+const camPos = new V3(), camOut = new V3();
+
+function loop(now, frame) {
+  const real = (now - last) / 1000;
+  last = now;
+  const dt = THREE.MathUtils.clamp(real, 0.001, 0.04);
+
+  if (inVR) { if (frame && playing) updateVR(dt, frame); }
+  else {
+    if (playing) { updatePC(dt); updateAim(); }
+    else { yawQ.setFromAxisAngle(UP, player.yaw); player.headQ.copy(yawQ); idleHands(now); }
+    rig.position.copy(player.head);
+  }
+  if (playing) { updateDoor(dt); updateItems(dt); }
+  if (player.head.y < -8) respawn();
+
+  rig.quaternion.copy(yawQ);
+  if (!inVR) {
+    if (!playing) {
+      const a = Math.sin(now * 0.0003) * 0.5;
+      camera.position.set(Math.sin(a) * 2.2 + 0.9, 0.15, -Math.cos(a) * 2.2);
+      rig.updateMatrixWorld();
+      camera.lookAt(player.head.x + 0.75, player.head.y - 0.15, player.head.z);
+    } else {
+      camera.rotation.set(player.pitch, 0, 0);
+      camera.position.set(0, 0, 0);
+      if (thirdPerson) {
+        camPos.set(0, 0.35, 2.4).applyQuaternion(player.headQ);
+        sweep(player.head, camPos, 0.15, camOut);
+        camera.position.copy(camOut).sub(player.head).applyQuaternion(invQ.copy(yawQ).invert());
+      }
+    }
+  }
+  avatar.firstPerson(inVR || (playing && !thirdPerson));
+  avatar.pose(player.head, player.headQ, player.hands);
+
+  // Ombre simple sous le joueur
+  sweep(player.head, delta.set(0, -6, 0), 0.1, hitPos);
+  blob.position.set(player.head.x, hitPos.y - 0.07, player.head.z);
+  blob.visible = inVR || thirdPerson || !playing;
+
+  // Transition entre la lumière extérieure et l'obscurité de la mine
+  const inside = player.head.z < -14.5 && player.head.z > -42.5 && Math.abs(player.head.x) < 8.3 && player.head.y < 6;
+  mineBlend += ((inside ? 1 : 0) - mineBlend) * (1 - Math.exp(-3 * dt));
+  hemi.intensity = THREE.MathUtils.lerp(2.1, 0.38, mineBlend);
+  sun.intensity = THREE.MathUtils.lerp(2, 0.02, mineBlend);
+  scene.background.lerpColors(skyOut, skyMine, mineBlend);
+  scene.fog.color.copy(scene.background);
+  if (inside && player.lamp) goal('lamp');
+
+  lamp.intensity = player.lamp ? CONFIG.lamp.intensity : 0;
+  lamp.position.copy(player.head); lamp.position.y += 0.1;
+  lamp.target.position.set(0, 0, -5).applyQuaternion(player.headQ).add(player.head);
+  updateSnow(dt);
+  renderer.render(scene, camera);
+
+  fpsTime += real; fpsFrames++;
+  if (fpsTime > 0.5) {
+    $('info').textContent = `${Math.round(fpsFrames / fpsTime)} images/s · Lampe ${player.lamp ? 'allumée' : 'éteinte'}` + (dragMode ? ' · Maintiens le clic pour regarder' : '');
+    fpsTime = fpsFrames = 0;
+  }
+}
+function idleHands(now) {
+  for (const h of player.hands) {
+    const wave = h.side > 0 && !h.held;
+    h.pos.set(h.side * (wave ? 0.48 : 0.36), wave ? 0.12 : -0.6, wave ? -0.15 : -0.12);
+    if (wave) h.pos.x += Math.sin(now * 0.005) * 0.09;
+    h.pos.applyQuaternion(yawQ).add(player.head);
+    h.prev.copy(h.pos);
+    h.quat.copy(yawQ);
+    if (wave) h.quat.multiply(pitchQ.setFromAxisAngle(RIGHT, 1.4));
+  }
+}
+
+// Le joueur commence posé au sol
+player.head.y = CONFIG.body.drop + CONFIG.body.radius;
+renderer.setAnimationLoop(loop);
+window.MINEAGO_READY = true;
+$('playPC').disabled = false;
+$('status').textContent = '';
+
+(async () => {
+  let ok = false;
+  try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) {}
+  $('playVR').disabled = !ok;
+  if (!ok) {
+    $('playVR').textContent = 'VR non détectée';
+    $('status').textContent = window.isSecureContext
+      ? "Pour la VR, ouvre cette page dans le navigateur de ton casque."
+      : "La VR a besoin d'une adresse en HTTPS.";
+  }
+})();
+</script>
+</body>
+</html>

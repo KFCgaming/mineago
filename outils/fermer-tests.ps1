@@ -1,0 +1,2 @@
+# Ferme uniquement les navigateurs et scripts laisses par un test interrompu (jamais le Chrome personnel)
+Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'chrome.exe' -and $_.CommandLine -like '*mineago-test-*') -or ($_.Name -eq 'node.exe' -and $_.CommandLine -like '*tester.mjs*') } | ForEach-Object { Write-Output "$($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

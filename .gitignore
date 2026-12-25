@@ -1,0 +1,8 @@
+node_modules/
+dist/
+outils/captures/
+server/donnees/
+Gorilla_IK_Rig-main*
+.env
+*.pem
+*-firebase-adminsdk-*.json

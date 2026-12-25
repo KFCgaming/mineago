@@ -1,0 +1,21 @@
+# MINEAGO : réglages de l'hébergement sur Render (New > Blueprint). Aucun secret ici : Render les demande à la création.
+services:
+  - type: web
+    name: mineago
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /sante
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: MINEAGO_PROXY # Cloudflare puis Render : deux relais avant le jeu
+        value: "2"
+      - key: DATABASE_URL # adresse de la base Neon
+        sync: false
+      - key: MINEAGO_CODE_CREATEUR # 10 caractères au minimum
+        sync: false

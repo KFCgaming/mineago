@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="MINEAGO : explore une immense vallée et ses sept mines, seul ou avec tes amis.">
+<meta name="theme-color" content="#17263a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MINEAGO">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icones/icone-apple-180.png">
+<title>MINEAGO</title>
+<link rel="icon" type="image/png" href="/icones/icone-192.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div id="hud" hidden>
+  <div id="cross"></div>
+  <div id="prompt" hidden></div>
+  <ul id="goals">
+    <li data-goal="move">Se déplacer</li>
+    <li data-goal="jump">Sauter</li>
+    <li data-goal="grab">Attraper un objet</li>
+    <li data-goal="throw">Lancer un objet</li>
+    <li data-goal="shop">Acheter un cosmétique à la boutique</li>
+    <li data-goal="door">Ouvrir la porte d'une mine</li>
+    <li data-goal="lamp">Allumer la lampe dans la mine</li>
+    <li data-goal="mine">Casser un cristal</li>
+    <li data-goal="bag">Ramasser un éclat</li>
+    <li data-goal="cart">Conduire un wagon</li>
+    <li data-goal="swim">Nager</li>
+    <li data-goal="recycle">Recycler ses cristaux au chalet ou à un comptoir</li>
+  </ul>
+  <div id="quest" hidden></div>
+  <div id="mode" hidden></div>
+  <div id="info"></div>
+  <div id="stats"></div>
+  <div id="chat"></div>
+  <div id="toast" hidden></div>
+</div>
+
+<form id="typing" autocomplete="off" hidden>
+  <label for="typingText" id="typingLabel"></label>
+  <input id="typingText" type="text" enterkeyhint="done">
+  <div class="choices"><button type="submit" id="typingOk">Valider</button><button type="button" id="typingNo" class="alt">Annuler</button></div>
+</form>
+
+<div id="touch" hidden>
+  <div id="touchLook"></div>
+  <div id="touchMove"><div id="touchBase"><div id="touchKnob"></div></div></div>
+  <div id="touchTop">
+    <button id="touchView">Vue</button>
+    <button id="touchVoice">Micro</button>
+    <button id="touchChat">Tchat</button>
+    <button id="touchPause">Menu</button>
+  </div>
+  <button id="touchMain" class="round big">Agir</button>
+  <button id="touchJump" class="round">Sauter</button>
+  <button id="touchUse" class="round gold" hidden></button>
+  <button id="touchThrow" class="round" hidden>Lancer</button>
+  <button id="touchDive" class="round" hidden></button>
+  <button id="touchLamp" class="round small">Lampe</button>
+  <button id="touchQuad" class="round small">Quad</button>
+  <button id="touchStaff" class="round small" hidden></button>
+  <div id="rotate">Tourne ton téléphone sur le côté pour jouer.</div>
+</div>
+
+<div id="menu">
+  <div class="panel">
+    <h1>MINEAGO</h1>
+    <p class="sub">Quitte le chalet, parcours une immense vallée à pied, en train, en téléphérique ou en quad, et explore ses sept mines, seul ou avec tes amis.</p>
+    <button id="playPC" disabled>Jouer sur PC</button>
+    <button id="playVR" class="alt" disabled>Entrer en VR</button>
+    <button id="install" class="alt" hidden>Installer l'application</button>
+    <div id="status" role="status">Chargement du jeu…</div>
+    <details id="mobileHelp">
+      <summary>Commandes sur mobile</summary>
+      <dl>
+        <dt>Pouce gauche</dt><dd>Se déplacer. Pousser loin pour courir</dd>
+        <dt>Pouce droit</dt><dd>Glisser pour regarder, toucher un panneau pour choisir</dd>
+        <dt>Bouton rond</dt><dd>Miner, prendre ou poser. Rester appuyé pour miner sans arrêt</dd>
+        <dt>Bouton doré</dt><dd>Parler, ouvrir une porte, monter dans un véhicule, en descendre</dd>
+ <dt>Menu</dt><dd>Carte, quêtes, modes de jeu, serveurs, amis, réglages</dd>
+      </dl>
+    </details>
+    <details id="pcHelp">
+      <summary>Commandes PC et VR</summary>
+      <dl>
+        <dt>ZQSD / WASD</dt><dd>Se déplacer (Maj pour courir)</dd>
+        <dt>Espace</dt><dd>Sauter, ou rebondir contre un mur</dd>
+        <dt>Clic gauche</dt><dd>Miner, prendre, poser, utiliser un panneau</dd>
+        <dt>Clic droit</dt><dd>Lancer l'objet tenu</dd>
+        <dt>E</dt><dd>Parler à un habitant, ouvrir une porte, monter dans un wagon, un train ou un téléphérique, en descendre</dd>
+        <dt>F</dt><dd>Sortir ou ranger son quad</dd>
+        <dt>T</dt><dd>Staff : prendre ou ranger le bâton</dd>
+        <dt>P ou Échap</dt><dd>Pause : carte, quêtes, modes de jeu, serveurs, amis, réglages, et onglet Admin pour le staff</dd>
+        <dt>Entrée</dt><dd>Écrire aux joueurs proches</dd>
+ <dt>M</dt><dd>Activer ou couper le micro</dd>
+ <dt>1 à 6</dt><dd>Réactions</dd>
+ <dt>Espace / C</dt><dd>Dans l'eau : remonter, plonger</dd>
+        <dt>B</dt><dd>Lampe torche (PC et VR)</dd>
+        <dt>V</dt><dd>Voir son personnage</dd>
+        <dt>R</dt><dd>Revenir au départ</dd>
+        <dt>VR : bras</dt><dd>Pousser le sol et les murs pour avancer et grimper</dd>
+        <dt>VR : Grip</dt><dd>Saisir et lancer. Main vide : sortir la pioche</dd>
+        <dt>VR : gâchette</dt><dd>Choisir sur un panneau, parler à un habitant visé</dd>
+        <dt>VR : stick droit</dt><dd>Pivoter. En mode joystick, le stick gauche avance et A fait sauter</dd>
+        <dt>VR : X</dt><dd>Menu : serveurs, amis, tchat, taille et bras</dd>
+        <dt>VR : véhicules</dt><dd>Grip pour monter, gâchettes pour avancer et reculer, A pour descendre</dd>
+        <dt>VR : clic du stick gauche</dt><dd>Sortir ou ranger son quad</dd>
+        <dt>VR : eau</dt><dd>Brasser l'eau avec les mains pour nager</dd>
+      </dl>
+    </details>
+    <details>
+      <summary>Paramètres</summary>
+      <label>Sensibilité du regard <input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
+      <label>Champ de vision (PC et mobile) : <span id="fovText"></span> <input id="fov" type="range" min="60" max="110" step="5"></label>
+      <label>Main principale <select id="hand"><option value="droite">Droite</option><option value="gauche">Gauche</option></select></label>
+      <label>Déplacement en VR <select id="vrMove"><option value="bras">Avec les bras</option><option value="joystick">Joystick, assis ou sur place</option></select></label>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+      <label>Angle de rotation VR <input id="snap" type="range" min="15" max="90" step="15"></label>
+      <label>Taille en VR : <span id="eyeText"></span> <input id="eye" type="range" min="0.45" max="1.1" step="0.05"></label>
+      <label>Bras en VR : <span id="armText"></span> <input id="arm" type="range" min="0.8" max="1.6" step="0.05"></label>
+      <label>Ombres du soleil <input id="shadows" type="checkbox" style="width:20px;height:20px"></label>
+    </details>
+  </div>
+</div>
+
+<script>
+  setTimeout(function () {
+    if (!window.MINEAGO_READY) document.getElementById('status').textContent =
+      "Le jeu n'a pas pu démarrer. Lance-le avec LANCER-MINEAGO.bat, pas en ouvrant ce fichier directement.";
+  }, 8000);
+</script>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
